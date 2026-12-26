@@ -53,6 +53,11 @@ const api={
    if(r.status!=='play'||b.n!==r.idx+1||!Number.isInteger(b.choice)||!list[r.idx].suspects[b.choice])fail('لا يمكن الإجابة الآن');
    run('INSERT OR IGNORE INTO answers VALUES(?,?,?,?)',r.code,r.idx,p.id,b.choice);
    if(one('SELECT COUNT(*) n FROM answers WHERE room=? AND idx=?',r.code,r.idx).n>=count())reveal(r)}
+  else if(b.type==='leave'){
+   for(const s of streams)if(s.p.id===p.id){streams.delete(s);s.res.end()}
+   run('DELETE FROM answers WHERE room=? AND player=?',r.code,p.id);run('DELETE FROM players WHERE id=?',p.id);
+   if(p.host)run('UPDATE players SET host=1 WHERE id=(SELECT MIN(id) FROM players WHERE room=?)',r.code);
+   if(r.status==='play'&&count()&&one('SELECT COUNT(*) n FROM answers WHERE room=? AND idx=?',r.code,r.idx).n>=count())reveal(r)}
   else{if(!p.host)fail('لصاحب الجلسة فقط',403);
    if(b.type==='start'&&r.status==='lobby'){if(count()<2)fail('تحتاج لاعبين على الأقل');run("UPDATE rooms SET status='play' WHERE code=?",r.code)}
    if(b.type==='reveal')reveal(r);

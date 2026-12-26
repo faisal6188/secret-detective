@@ -11,3 +11,11 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--gold)}
 ul{list-style:none;padding:0;text-align:start}li{padding:.5rem 0;border-bottom:1px solid #b0893f55}
 .code{font-size:2.4rem;letter-spacing:.35rem;color:var(--gold);direction:ltr}
 @keyframes in{from{opacity:0}}@media(prefers-reduced-motion:reduce){main{animation:none}}
+
+.go>*{animation:up .5s both}.go>*:nth-child(2){animation-delay:.08s}.go>*:nth-child(3){animation-delay:.16s}.go>*:nth-child(n+4){animation-delay:.24s}
+.go li{animation:up .5s both}.go li:nth-child(2){animation-delay:.2s}.go li:nth-child(3){animation-delay:.4s}.go li:nth-child(4){animation-delay:.6s}.go li:nth-child(n+5){animation-delay:.8s}
+.seal{animation:stamp .6s both}button{transition:transform .15s,background .25s}button:active{transform:scale(.96)}
+.exit{border:0;font-size:.95rem;margin-top:1.5rem}
+.bit{position:fixed;top:-12px;width:8px;height:12px;pointer-events:none;animation:fall 2.8s linear both}
+@keyframes up{from{opacity:0;transform:translateY(12px)}}@keyframes stamp{from{opacity:0;transform:scale(1.6) rotate(-20deg)}}@keyframes fall{to{transform:translateY(105vh) rotate(540deg)}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}.bit{display:none}}
