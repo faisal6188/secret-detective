@@ -19,3 +19,4 @@ ul{list-style:none;padding:0;text-align:start}li{padding:.5rem 0;border-bottom:1
 .bit{position:fixed;top:-12px;width:8px;height:12px;pointer-events:none;animation:fall 2.8s linear both}
 @keyframes up{from{opacity:0;transform:translateY(12px)}}@keyframes stamp{from{opacity:0;transform:scale(1.6) rotate(-20deg)}}@keyframes fall{to{transform:translateY(105vh) rotate(540deg)}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}.bit{display:none}}
+.game{font:700 1.4rem Amiri,serif;padding:1.1rem}summary{cursor:pointer;color:var(--gold)}
