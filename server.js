@@ -10,6 +10,7 @@ CREATE TABLE IF NOT EXISTS codes(code TEXT PRIMARY KEY,uses INTEGER,active INTEG
 const q=(s,...a)=>db.prepare(s).all(...a),one=(s,...a)=>db.prepare(s).get(...a),run=(s,...a)=>db.prepare(s).run(...a);
 for(const t of ['rooms','codes'])if(!q(`PRAGMA table_info(${t})`).some(c=>c.name==='game'))db.exec(`ALTER TABLE ${t} ADD COLUMN game TEXT DEFAULT 'detective'`);
 if(!q('PRAGMA table_info(codes)').some(c=>c.name==='device'))db.exec('ALTER TABLE codes ADD COLUMN device TEXT');
+db.exec('CREATE TABLE IF NOT EXISTS words(cat INTEGER,word TEXT,PRIMARY KEY(cat,word))');
 const GAMES={detective:10,mafia:10,xo:4,words:10,cards:8};
 if(!one('SELECT 1 FROM cases'))for(const c of require('./cases.json'))run('INSERT INTO cases(data) VALUES(?)',JSON.stringify(c));
 const rand=n=>Array.from({length:n},()=>'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[crypto.randomInt(32)]).join('');
@@ -47,7 +48,7 @@ function mafiaAct(r,p,b){const all=roster(r.code);
   save(r,{mafias,roles:Object.fromEntries(all.map((x,i)=>[x.id,roles[i]])),dead:[],picks:{},note:{}},'role',1)}
  else if(b.type==='next'&&b.phase===r.status){const s=JSON.parse(r.cases||'{}');
   if(r.status==='role')save(r,s,'night');else if(r.status==='day')save(r,s,'vote');else if(r.status==='night'||r.status==='vote')step(r,s)}}
-const extra=require('./games.js')({run,roster,save,fail});
+const extra=require('./games.js')({run,one,roster,save,fail});
 function view(p){
  const r=one('SELECT * FROM rooms WHERE code=?',p.room);if(r.game==='mafia')return mafiaView(r,p);
  if(r.game!=='detective')return extra.view(r,p,JSON.parse(r.cases),q('SELECT id,name,score FROM players WHERE room=? ORDER BY score DESC,id',r.code));
@@ -117,9 +118,11 @@ const api={
    b.id?run('UPDATE cases SET data=? WHERE id=?',JSON.stringify(c),b.id):run('INSERT INTO cases(data) VALUES(?)',JSON.stringify(c))}
   if(b.op==='delete')run('DELETE FROM cases WHERE id=?',b.id);
   if(b.op==='newcode')run('INSERT INTO codes(code,uses,game) VALUES(?,0,?)',rand(10),Object.hasOwn(GAMES,b.game)?b.game:'detective');
+  if(b.op==='words'){if(![0,1,2,3,4].includes(b.cat))fail('فئة غير صحيحة');
+   for(const w of String(b.text||'').split(/[\n،,]+/)){const k=w.trim().replace(/[\u064B-\u0652\s]/g,'').replace(/[أإآ]/g,'ا').replace(/ة$/,'ه').replace(/ى$/,'ي');if(k.length>1&&k.length<=20)run('INSERT OR IGNORE INTO words VALUES(?,?)',b.cat,k)}}
   if(b.op==='unbind')run('UPDATE codes SET device=NULL WHERE code=?',b.code);
   if(b.op==='revoke')run('UPDATE codes SET active=0 WHERE code=?',b.code);
-  return{cases:q('SELECT * FROM cases').map(x=>({id:x.id,...JSON.parse(x.data)})),codes:q('SELECT * FROM codes'),sessions:one('SELECT COUNT(*) n FROM rooms').n,players:one('SELECT COUNT(*) n FROM players').n}}};
+  return{cases:q('SELECT * FROM cases').map(x=>({id:x.id,...JSON.parse(x.data)})),codes:q('SELECT * FROM codes'),sessions:one('SELECT COUNT(*) n FROM rooms').n,players:one('SELECT COUNT(*) n FROM players').n,words:one('SELECT COUNT(*) n FROM words').n}}};
 http.createServer((req,res)=>{
  const u=new URL(req.url,'http://x');
  if(u.pathname==='/events'){const p=one('SELECT * FROM players WHERE token=?',u.searchParams.get('token')||'');

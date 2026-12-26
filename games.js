@@ -1,7 +1,7 @@
 // بطولة XO، حيوان نبات جماد، ألوان شعور
 const crypto=require('crypto');
 const shuffle=a=>{for(let i=a.length-1;i>0;i--){const j=crypto.randomInt(i+1);[a[i],a[j]]=[a[j],a[i]]}return a};
-module.exports=({run,roster,save,fail})=>{
+module.exports=({run,one,roster,save,fail})=>{
 const ids=r=>roster(r.code).map(p=>p.id);
 /* ---------- XO ---------- */
 const LINES=['012','345','678','036','147','258','048','246'];
@@ -15,11 +15,17 @@ function xoAdvance(r,s){
  s.places=s.matches.flatMap(m=>[m.win,lose(m)]);save(r,s,'done')}
 /* ---------- حيوان نبات جماد ---------- */
 const CATS=['اسم','حيوان','نبات','جماد','بلاد'],LETTERS='أبتجحخدرزسشصطعغفقكلمنهوي';
-const norm=t=>String(t||'').trim().replace(/^ال(?=..)/,'').replace(/[أإآ]/g,'ا').replace(/ة$/,'ه').replace(/ى$/,'ي').replace(/[\u064B-\u0652]/g,'');
-const valid=(t,l)=>norm(t).length>1&&(norm(t)[0]===norm(l)||String(t).trim()[0]===l||(l==='أ'&&'أإآا'.includes(String(t).trim()[0])));
-const newRound=s=>{const left=[...LETTERS].filter(l=>!s.used.includes(l));s.letter=left[crypto.randomInt(left.length)];s.used.push(s.letter);s.ans={};s.done=[];s.no=[]};
-function points(r,s){const out={};for(const id of ids(r))out[id]=CATS.map((_,c)=>{const t=s.ans[id]?.[c];if(!t||!valid(t,s.letter)||s.no.includes(id+':'+c))return 0;
-  return Object.entries(s.ans).some(([o,a])=>+o!==id&&a[c]&&norm(a[c])===norm(t)&&!s.no.includes(o+':'+c))?5:10});return out}
+const key=t=>String(t||'').trim().replace(/[\u064B-\u0652\s]/g,'').replace(/[أإآ]/g,'ا').replace(/ة$/,'ه').replace(/ى$/,'ي');
+const forms=t=>{const k=key(t);return k.startsWith('ال')&&k.length>3?[k,k.slice(2)]:[k]};
+// في القاموس نحذف «ال» فقط إذا كانت أداة تعريف (ليست همزة مثل ألمانيا)
+const entries=w=>String(w).startsWith('ال')?forms(w):[key(w)];
+const base=CATS.map(c=>new Set(require('./words.js')[c].flatMap(entries)));
+// الصيغة المقبولة: تبدأ بالحرف وموجودة في القاعدة
+const found=(t,l,c)=>forms(t).find(f=>f.length>1&&f[0]===key(l)&&(base[c].has(f)||!!one('SELECT 1 FROM words WHERE cat=? AND word=?',c,f)));
+const newRound=s=>{const left=[...LETTERS].filter(l=>!s.used.includes(l));s.letter=left[crypto.randomInt(left.length)];s.used.push(s.letter);s.ans={};s.done=[];s.no=[];s.yes=[]};
+const match_=(s,id,c)=>{const t=s.ans[id]?.[c],k=id+':'+c;if(!t||s.no.includes(k))return;return found(t,s.letter,c)||(s.yes.includes(k)?key(t):undefined)};
+function points(r,s){const out={},people=ids(r);for(const id of people)out[id]=CATS.map((_,c)=>{const m=match_(s,id,c);if(!m)return 0;
+  return people.some(o=>o!==id&&match_(s,o,c)===m)?5:10});return out}
 const wordsCheck=(r,s)=>save(r,s,ids(r).every(i=>s.done.includes(i))?'review':'write');
 /* ---------- ألوان شعور ---------- */
 const COLORS=['r','g','b','y'];
@@ -52,7 +58,8 @@ return{
     s.ans[p.id]=CATS.map((_,i)=>String(b.words?.[i]||'').slice(0,20));if(b.type==='submit')s.done.push(p.id);return b.type==='submit'?wordsCheck(r,s):save(r,s,'write')}
    if(!p.host||b.n!==r.idx)return;
    if(b.type==='stop'&&r.status==='write')return save(r,s,'review');
-   if(b.type==='reject'&&r.status==='review'){const k=b.id+':'+b.cat;s.no=s.no.includes(k)?s.no.filter(x=>x!==k):[...s.no,k];return save(r,s,'review')}
+   if(b.type==='reject'&&r.status==='review'){const k=b.id+':'+b.cat,ok=!!match_(s,+b.id,b.cat);if(!s.ans[b.id]?.[b.cat])return;
+    s.no=s.no.filter(x=>x!==k);s.yes=s.yes.filter(x=>x!==k);(ok?s.no:s.yes).push(k);return save(r,s,'review')}
    if(b.type==='next'&&r.status==='review'){for(const[id,x]of Object.entries(points(r,s)))run('UPDATE players SET score=score+? WHERE id=?',x.reduce((a,c)=>a+c,0),+id);
     if(r.idx>=s.total)return save(r,s,'done');newRound(s);return save(r,s,'write',r.idx+1)}
    return}
@@ -83,7 +90,7 @@ return{
   if(r.status==='lobby')return v;
   if(r.game==='xo')return{...v,round:s.round,matches:s.matches,names:s.names,places:s.places};
   if(r.game==='words'){Object.assign(v,{letter:s.letter,total:s.total,cats:CATS,finished:s.done.length,sent:s.done.includes(p.id),mine:s.ans[p.id]||[]});
-   if(r.status==='review'){const pts=points(r,s);v.table=players.map(x=>({id:x.id,name:x.name,words:CATS.map((_,i)=>s.ans[x.id]?.[i]||''),points:pts[x.id]}))}return v}
+   if(r.status==='review'){const pts=points(r,s);v.table=players.map(x=>({id:x.id,name:x.name,words:CATS.map((_,i)=>s.ans[x.id]?.[i]||''),points:pts[x.id],ok:CATS.map((_,i)=>pts[x.id][i]>0),score:x.score+pts[x.id].reduce((a,c)=>a+c,0)})).sort((a,b)=>b.score-a.score)}return v}
   return{...v,hand:s.hands[p.id]||[],top:s.pile.at(-1),color:s.color,turn:s.turn,drew:s.drew,last:s.last,winner:s.winner,
    counts:Object.fromEntries(s.order.map(i=>[i,s.hands[i].length])),order:s.order}}
 }};

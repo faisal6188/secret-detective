@@ -24,7 +24,8 @@ function extra(s){cur=s;const[icon,title]=INFO[s.game],me=s.me,who=id=>e(s.names
    const k='write'+s.n;
    if(!s.sent&&last===k&&$('w0')){$('done').textContent=s.finished;return}
    paint(top+(s.sent?`<p>تم الإرسال ✓ بانتظار الباقين</p>`:s.cats.map((c,i)=>`<input id=w${i} maxlength=20 placeholder="${c}" value="${e(s.mine[i]||'')}" oninput="typing()">`).join('')+`<button onclick="submit()">خلصت ✋</button>`)+`<p>خلّص <b id=done>${s.finished}</b> من ${s.players.length}</p>`+(s.host?`<button class=alt onclick="confirm('توقف الجولة للجميع؟')&&send('stop',{n:${s.n}})">وقّف الجولة</button>`:''),s,k);return}
-  return paint(top+(s.host?'<p>اضغط على أي كلمة غلط عشان تلغيها</p>':'')+s.cats.map((c,i)=>`<h2>${c}</h2><ul>${s.table.map(t=>`<li ${s.host?`onclick="send('reject',{n:${s.n},id:${t.id},cat:${i}})"`:''}><b>${e(t.name)}:</b> ${e(t.words[i])||'—'} <em>${t.points[i]}</em></li>`).join('')}</ul>`).join('')+(s.host?`<button onclick="send('next',{n:${s.n}})">${s.n<s.total?'الجولة التالية':'النتيجة النهائية'}</button>`:''),s)}
+  const board='<h2>🏆 الترتيب</h2><ul>'+s.table.map((t,i)=>`<li>${['🥇','🥈','🥉'][i]||i+1} ${e(t.name)} <em>${t.score}</em></li>`).join('')+'</ul>';
+  return paint(top+board+(s.host?`<p>اضغط على أي كلمة عشان تقبلها أو ترفضها</p>`:'')+s.cats.map((c,i)=>`<h2>${c}</h2><ul>${s.table.map(t=>`<li ${s.host?`onclick="send('reject',{n:${s.n},id:${t.id},cat:${i}})"`:''}>${t.ok[i]?'✅':'❌'} <b>${e(t.name)}:</b> ${e(t.words[i])||'—'} <em>${t.points[i]}</em></li>`).join('')}</ul>`).join('')+(s.host?`<button onclick="send('next',{n:${s.n}})">${s.n<s.total?'الجولة التالية':'النتيجة النهائية'}</button>`:''),s)}
  if(s.status==='done')return paint(head+`<h2>الفائز: ${e(s.winner)}</h2>${again}`,s);
  const my=s.turn===me,face=(k,cl='')=>`<span class="card ${k.c} ${cl}">${k.v}</span>`;
  if(!my)wild=null;
