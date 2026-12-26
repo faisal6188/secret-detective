@@ -47,7 +47,7 @@ function draw(s){
 function paint(h,s,key){
  if(s.status!=='done')h+='<button class="alt exit" onclick="quit()">🚪 خروج من الجلسة</button>';
  const m=$('m'),k=key||s.status+s.n,fresh=k!==last;m.innerHTML=h;
- if(fresh){scrollTo(0,0);m.className='';void m.offsetWidth;m.className='go';if(s.status==='done')party()}last=k}
+ if(fresh){scrollTo(0,0);m.className='';void m.offsetWidth;m.className='go';if(s.status==='done')party()}else m.className='';last=k}
 function listen(){es=new EventSource('/events?token='+token);es.onmessage=x=>draw(JSON.parse(x.data));es.onerror=async()=>{if(es.readyState!==2)return;const t=token;try{const r=await fetch('/api/check',{method:'POST',body:JSON.stringify({token:t})});if(t!==token)return;if((await r.json()).ok===false)return leave()}catch{}setTimeout(()=>{if(t===token)listen()},3000)}}
 const g=new URLSearchParams(location.search).get('g');token?listen():Object.hasOwn(INFO,g)?setup(g):home();
 bubbles();
