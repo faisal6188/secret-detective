@@ -20,3 +20,27 @@ ul{list-style:none;padding:0;text-align:start}li{padding:.5rem 0;border-bottom:1
 @keyframes up{from{opacity:0;transform:translateY(12px)}}@keyframes stamp{from{opacity:0;transform:scale(1.6) rotate(-20deg)}}@keyframes fall{to{transform:translateY(105vh) rotate(540deg)}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}.bit{display:none}}
 .game{font:700 1.4rem Amiri,serif;padding:1.1rem}summary{cursor:pointer;color:var(--gold)}
+/* المظهر الفاخر */
+body{background:radial-gradient(120% 80% at 50% 0,#fffaf0,var(--cream) 55%,#efdcd3);min-height:100vh}
+main{position:relative;z-index:1}
+h1{background:linear-gradient(100deg,#6e4247 30%,#c9a45c 50%,#6e4247 70%) 0/250% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;animation:shine 6s linear infinite}
+input,select,textarea{border-radius:1rem;border:1px solid #b0893f66;background:#fffaf2cc}
+button{background:linear-gradient(135deg,#8a555b,#5b353a);box-shadow:0 6px 18px #6e424733}button.alt{background:#fffaf2aa;box-shadow:none}button.on{background:linear-gradient(135deg,#c89c9c,#a97777)}
+.bubble{position:fixed;z-index:0;pointer-events:none;border-radius:50%;background:radial-gradient(circle at 32% 28%,#fff 0 6%,#f3d9d466 30%,#b98a8a33 65%,#b0893f55);border:1px solid #b0893f33;animation:drift ease-in-out infinite alternate}
+.orbs{display:flex;flex-wrap:wrap;justify-content:center;gap:1rem;margin:1.2rem 0}
+.orb,button.orb{width:9rem;height:9rem;margin:0;padding:.6rem;border-radius:50%;display:flex;flex-direction:column;align-items:center;justify-content:center;font:700 1.05rem/1.4 Amiri,serif;color:var(--deep);border:1px solid var(--gold);background:radial-gradient(circle at 32% 26%,#fff,#fbeee6 38%,#e3bfbc 78%,#c9a45c);box-shadow:inset 0 -8px 20px #b0893f44,0 14px 28px #6e424730;animation:pulse 4.5s ease-in-out infinite}
+.orb span{font-size:2.6rem;line-height:1.3}.orbs .orb:nth-child(2n){animation-delay:-1.5s}.orbs .orb:nth-child(3n){animation-delay:-3s}
+.orb.big,button.orb.big{width:7rem;height:7rem;margin:0 auto}
+.go{animation:page .55s cubic-bezier(.2,.8,.2,1)}
+.xo{display:grid;grid-template-columns:repeat(3,1fr);gap:.5rem;max-width:18rem;margin:auto;direction:ltr}.xo.small{max-width:11rem;opacity:.8}
+button.cell{aspect-ratio:1;margin:0;padding:0;border-radius:35%;font-size:2.2rem;background:#fffaf2;color:var(--deep);opacity:1}button.m1{color:var(--gold)}.cell:not(:empty){animation:pop .35s}
+.hand{display:flex;flex-wrap:wrap;justify-content:center;gap:.4rem;margin:1rem 0}
+.card,button.card{display:inline-flex;align-items:center;justify-content:center;width:3.6rem;height:5.2rem;margin:0;padding:0;border-radius:.8rem;border:3px solid #fff8;color:#fff;font:700 1.5rem Tajawal,sans-serif}
+.card.r{background:#a8434f}.card.g{background:#4f7a62}.card.b{background:#456a93}.card.y{background:#b0893f}.card.w{background:conic-gradient(#a8434f,#b0893f,#4f7a62,#456a93,#a8434f)}
+button.card:disabled{opacity:.45}button.card.ok{animation:lift 1.6s ease-in-out infinite alternate}.card.top{width:5rem;height:7rem;font-size:2.2rem;animation:pop .4s}
+.dot{color:#fff;border-radius:2rem;padding:.1rem .8rem}.dot.r{background:#a8434f}.dot.g{background:#4f7a62}.dot.b{background:#456a93}.dot.y{background:#b0893f}
+.turn{font-weight:700;color:var(--gold)}em{float:left;font-style:normal;color:var(--gold)}
+@keyframes drift{from{transform:translate(0,0) scale(.6);opacity:.35}to{transform:translate(var(--x),var(--y)) scale(1.4);opacity:.85}}
+@keyframes pulse{0%,100%{transform:translateY(0) scale(.92)}50%{transform:translateY(-8px) scale(1.05)}}
+@keyframes page{from{opacity:0;transform:scale(.94) translateY(20px);filter:blur(8px)}}
+@keyframes pop{from{transform:scale(0) rotate(-30deg)}}@keyframes lift{to{transform:translateY(-7px)}}@keyframes shine{to{background-position:-250% 0}}

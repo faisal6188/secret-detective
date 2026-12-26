@@ -1,4 +1,6 @@
 <!doctype html><html lang="ar" dir="rtl"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/style.css"><title>ألعاب شعور</title><main id=m></main>
+<script src="/play.js">bubbles();
+</script>
 <script>
 const $=i=>document.getElementById(i),e=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 let token=localStorage.getItem('t'),es,last;
@@ -9,13 +11,16 @@ const act=(type,x)=>call('act',{token,type,...x});
 const quit=async()=>{if(!confirm('تبي تخرج من الجلسة؟'))return;es.close();try{await act('leave')}catch{}last='';leave()};
 const share=code=>{const t=`تعال العب معي 🎮\nكود الجلسة: ${code}\n${location.origin}`;navigator.share?navigator.share({text:t}).catch(()=>{}):navigator.clipboard.writeText(t).then(()=>alert('انتسخت الدعوة'))};
 const party=()=>{for(let i=0;i<40;i++){const d=document.createElement('i');d.className='bit';d.style.cssText=`right:${Math.random()*100}vw;animation-delay:${Math.random()}s;background:${['#b98a8a','#b0893f','#6e4247'][i%3]}`;document.body.append(d);setTimeout(()=>d.remove(),4000)}};
-const head='<div class=seal>ش</div><h1>المحقق السري</h1>';
+const head='<div class="orb big"><span>🕵️</span></div><h1>المحقق السري</h1>';
 const top_='<div class=seal>ش</div>';
-function home(){$('m').innerHTML=top_+`<h1>ألعاب شعور</h1><input id=name maxlength=20 placeholder="اسمك"><input id=code maxlength=6 placeholder="كود الجلسة"><button onclick="call('join',{name:$('name').value,code:$('code').value}).then(enter)">ادخل مع أصحابك</button>
-<h2>الألعاب</h2><button class="alt game" onclick="setup('detective')">🕵️ المحقق السري</button><button class="alt game" onclick="setup('mafia')">🔪 المافيا</button><p>قريباً: بطولة XO، حيوان نبات جماد، لعبة الورق</p>`}
-function setup(g){const d=g==='detective';$('m').innerHTML=top_+`<h1>${d?'المحقق السري':'المافيا'}</h1><p>${d?'اقرأوا الأدلة واكشفوا الفاعل':'من 5 إلى 10 لاعبين، والنقاش وجهاً لوجه'}</p><input id=name maxlength=20 placeholder="اسمك">
-<input id=key placeholder="${d?'كود المنتج (أول 3 قضايا مجانية)':'كود المنتج'}" value="${e(localStorage.getItem('k_'+g)||'')}">`+(d?`<select id=count>${[3,5,10,15,20].map(n=>`<option value=${n}>عدد القضايا: ${n}</option>`).join('')}</select><select id=level><option value="">كل المستويات</option><option>سهل</option><option>متوسط</option><option>صعب</option></select>`:'')+`<button onclick="make('${g}')">أنشئ جلسة</button><button class=alt onclick="home()">رجوع</button>`}
-function make(game){const key=$('key').value;call('create',{game,key,name:$('name').value,count:+$('count')?.value,level:$('level')?.value}).then(j=>{localStorage.setItem('k_'+game,key);enter(j)})}
+const device=()=>{let d=localStorage.getItem('dev');if(!d)localStorage.setItem('dev',d=crypto.randomUUID());return d};
+const INFO={detective:['🕵️','المحقق السري','اقرأوا الأدلة واكشفوا الفاعل'],mafia:['🔪','المافيا','من 5 إلى 10، والنقاش وجهاً لوجه'],xo:['⭕','بطولة XO','لاعبين أو 4، والفايز يقابل الفايز'],words:['🌿','حيوان نبات جماد','من 2 إلى 10، خمس جولات'],cards:['🃏','ألوان شعور','من 2 إلى 8، خلّص أوراقك أولاً']};
+const screen=h=>{const m=$('m');m.innerHTML=h;m.className='';void m.offsetWidth;m.className='go';scrollTo(0,0)};
+function home(){screen(top_+`<h1>ألعاب شعور</h1><div class=orbs>${Object.entries(INFO).map(([g,[i,n]])=>`<button class=orb onclick="setup('${g}')"><span>${i}</span>${n}</button>`).join('')}</div>
+<h2>عندك كود جلسة؟</h2><input id=name maxlength=20 placeholder="اسمك"><input id=code maxlength=6 placeholder="كود الجلسة"><button onclick="call('join',{name:$('name').value,code:$('code').value}).then(enter)">ادخل مع أصحابك</button>`)}
+function setup(g){const d=g==='detective',[i,n,t]=INFO[g];screen(`<div class="orb big"><span>${i}</span></div><h1>${n}</h1><p>${t}</p><input id=name maxlength=20 placeholder="اسمك">
+<input id=key placeholder="${d?'كود المنتج (أول 3 قضايا مجانية)':'كود المنتج'}" value="${e(localStorage.getItem('k_'+g)||'')}">`+(d?`<select id=count>${[3,5,10,15,20].map(n=>`<option value=${n}>عدد القضايا: ${n}</option>`).join('')}</select><select id=level><option value="">كل المستويات</option><option>سهل</option><option>متوسط</option><option>صعب</option></select>`:'')+`<button onclick="make('${g}')">أنشئ جلسة</button><button class=alt onclick="home()">رجوع</button>`)}
+function make(game){const key=$('key').value;call('create',{game,key,device:device(),name:$('name').value,count:+$('count')?.value,level:$('level')?.value}).then(j=>{localStorage.setItem('k_'+game,key);enter(j)})}
 const pick=(n,phase,target)=>confirm('تأكيد اختيارك؟')&&act('pick',{n,phase,target});
 function mafia(s){const nx=t=>s.host?`<button onclick="act('next',{phase:'${s.status}'})">${t}</button>`:'';
  const names=()=>list(s,p=>`${p.dead?'💀 ':''}${e(p.name)}${p.role?' — '+p.role:''}`);
@@ -30,6 +35,7 @@ function mafia(s){const nx=t=>s.host?`<button onclick="act('next',{phase:'${s.st
 const list=(s,f)=>'<ul>'+s.players.map((p,i)=>`<li>${f(p,i)}</li>`).join('')+'</ul>';
 function draw(s){
  if(s.game==='mafia')return paint(mafia(s),s);
+ if(s.game)return extra(s);
  let h='';const c=s.case,show=s.status==='reveal';
  if(s.status==='lobby')h=head+`<p>شارك الرمز مع أصدقائك</p><div class=code>${s.code}</div><button class=alt onclick="share('${s.code}')">📤 شارك الدعوة</button>${list(s,p=>e(p.name))}`+(s.host?`<button onclick="act('start')" ${s.players.length<2?'disabled':''}>ابدأ اللعبة</button>`:'<p>بانتظار صاحب الجلسة</p>');
  else if(s.status==='done'){const top=s.players[0].score;h=head+`<h2>أفضل محقق: ${s.players.filter(p=>p.score===top).map(p=>e(p.name)).join(' و ')}</h2>${list(s,(p,i)=>`${i+1}. ${e(p.name)} — ${p.score} نقطة`)}<button onclick="leave()">جلسة جديدة</button>`}
@@ -38,10 +44,11 @@ function draw(s){
   h+=show?`<p>${e(s.solution)}</p>${list(s,(p,i)=>`${i+1}. ${e(p.name)} ${p.right?'✓':'✗'} — ${p.score}`)}`+(s.host?`<button onclick="act('next')">${s.n<s.total?'القضية التالية':'النتيجة النهائية'}</button>`:''):
   `<p>أجاب ${s.players.filter(p=>p.done).length} من ${s.players.length}</p>`+(s.host?`<button class=alt onclick="confirm('كشف الحل قبل إجابة الجميع؟')&&act('reveal')">اكشف الحل الآن</button>`:'')}
  paint(h,s)}
-function paint(h,s){
+function paint(h,s,key){
  if(s.status!=='done')h+='<button class="alt exit" onclick="quit()">🚪 خروج من الجلسة</button>';
- const m=$('m'),k=s.status+s.n,fresh=k!==last;m.innerHTML=h;
+ const m=$('m'),k=key||s.status+s.n,fresh=k!==last;m.innerHTML=h;
  if(fresh){scrollTo(0,0);m.className='';void m.offsetWidth;m.className='go';if(s.status==='done')party()}last=k}
-function listen(){es=new EventSource('/events?token='+token);es.onmessage=x=>draw(JSON.parse(x.data));es.onerror=()=>{if(es.readyState===2)leave()}}
-const g=new URLSearchParams(location.search).get('g');token?listen():g==='mafia'||g==='detective'?setup(g):home();
+function listen(){es=new EventSource('/events?token='+token);es.onmessage=x=>draw(JSON.parse(x.data));es.onerror=async()=>{if(es.readyState!==2)return;const t=token;try{const r=await fetch('/api/check',{method:'POST',body:JSON.stringify({token:t})});if(t!==token)return;if((await r.json()).ok===false)return leave()}catch{}setTimeout(()=>{if(t===token)listen()},3000)}}
+const g=new URLSearchParams(location.search).get('g');token?listen():Object.hasOwn(INFO,g)?setup(g):home();
+bubbles();
 </script>

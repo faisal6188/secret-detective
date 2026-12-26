@@ -9,6 +9,8 @@ CREATE TABLE IF NOT EXISTS answers(room TEXT,idx INTEGER,player INTEGER,choice I
 CREATE TABLE IF NOT EXISTS codes(code TEXT PRIMARY KEY,uses INTEGER,active INTEGER DEFAULT 1);`);
 const q=(s,...a)=>db.prepare(s).all(...a),one=(s,...a)=>db.prepare(s).get(...a),run=(s,...a)=>db.prepare(s).run(...a);
 for(const t of ['rooms','codes'])if(!q(`PRAGMA table_info(${t})`).some(c=>c.name==='game'))db.exec(`ALTER TABLE ${t} ADD COLUMN game TEXT DEFAULT 'detective'`);
+if(!q('PRAGMA table_info(codes)').some(c=>c.name==='device'))db.exec('ALTER TABLE codes ADD COLUMN device TEXT');
+const GAMES={detective:10,mafia:10,xo:4,words:10,cards:8};
 if(!one('SELECT 1 FROM cases'))for(const c of require('./cases.json'))run('INSERT INTO cases(data) VALUES(?)',JSON.stringify(c));
 const rand=n=>Array.from({length:n},()=>'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[crypto.randomInt(32)]).join('');
 const fail=(m,s=400)=>{throw Object.assign(new Error(m),{s})};
@@ -45,8 +47,10 @@ function mafiaAct(r,p,b){const all=roster(r.code);
   save(r,{mafias,roles:Object.fromEntries(all.map((x,i)=>[x.id,roles[i]])),dead:[],picks:{},note:{}},'role',1)}
  else if(b.type==='next'&&b.phase===r.status){const s=JSON.parse(r.cases||'{}');
   if(r.status==='role')save(r,s,'night');else if(r.status==='day')save(r,s,'vote');else if(r.status==='night'||r.status==='vote')step(r,s)}}
+const extra=require('./games.js')({run,roster,save,fail});
 function view(p){
  const r=one('SELECT * FROM rooms WHERE code=?',p.room);if(r.game==='mafia')return mafiaView(r,p);
+ if(r.game!=='detective')return extra.view(r,p,JSON.parse(r.cases),q('SELECT id,name,score FROM players WHERE room=? ORDER BY score DESC,id',r.code));
  const list=JSON.parse(r.cases),c=list[r.idx];
  const ans=q('SELECT player,choice FROM answers WHERE room=? AND idx=?',r.code,r.idx),show=r.status==='reveal';
  const v={code:r.code,status:r.status,n:r.idx+1,total:list.length,host:!!p.host,
@@ -65,11 +69,14 @@ function addPlayer(room,name){
 const api={
  create(b,req){guard(req);
   if(!String(b.name||'').trim())fail('اكتب اسمك');
-  const game=b.game==='mafia'?'mafia':'detective',key=String(b.key||'').trim().toUpperCase();
-  if(key&&!one('SELECT 1 FROM codes WHERE code=? AND active=1 AND game=?',key,game))miss(req,'كود المنتج غير صالح لهذه اللعبة');
+  const game=Object.hasOwn(GAMES,b.game)?b.game:'detective',device=String(b.device||'').slice(0,64),key=String(b.key||'').trim().toUpperCase();
+  const owned=key&&one('SELECT * FROM codes WHERE code=? AND active=1 AND game=?',key,game);
+  if(key&&!owned)miss(req,'كود المنتج غير صالح لهذه اللعبة');
+  if(key&&!device)fail('حدّث الصفحة وحاول مرة ثانية');
+  if(owned&&owned.device&&owned.device!==device)miss(req,'هذا الكود مربوط بجهاز ثاني، تواصل مع المتجر');
   const open=(list)=>{let code;do code=rand(6);while(one('SELECT 1 FROM rooms WHERE code=?',code));
-   run("INSERT INTO rooms(code,status,idx,cases,created,game) VALUES(?,'lobby',0,?,?,?)",code,JSON.stringify(list),Date.now(),game);return addPlayer(code,b.name)};
-  if(game==='mafia'){if(!key)fail('أدخل كود المنتج');return open({})}
+   run("INSERT INTO rooms(code,status,idx,cases,created,game) VALUES(?,'lobby',0,?,?,?)",code,JSON.stringify(list),Date.now(),game);const out=addPlayer(code,b.name);if(key)run('UPDATE codes SET device=? WHERE code=?',device,key);return out};
+  if(game!=='detective'){if(!key)fail('أدخل كود المنتج');return open({})}
   if(![3,5,10,15,20].includes(b.count))fail('عدد غير صحيح');
   const pool=q('SELECT data FROM cases').map(x=>JSON.parse(x.data)).filter(c=>(key||c.free)&&(!b.level||c.level===b.level));
   if(pool.length<b.count)fail(`المتاح حالياً ${pool.length} قضية فقط بهذا الاختيار`);
@@ -78,7 +85,7 @@ const api={
   return open(list)},
  join(b,req){guard(req);const r=one('SELECT * FROM rooms WHERE code=?',String(b.code||'').trim().toUpperCase());
   if(!r)miss(req,'لا توجد جلسة بهذا الرمز');if(r.status!=='lobby')fail('بدأت اللعبة بالفعل');
-  if(one('SELECT COUNT(*) n FROM players WHERE room=?',r.code).n>=10)fail('الغرفة ممتلئة');return addPlayer(r.code,b.name)},
+  if(one('SELECT COUNT(*) n FROM players WHERE room=?',r.code).n>=GAMES[r.game])fail('الغرفة ممتلئة');return addPlayer(r.code,b.name)},
  act(b){const p=one('SELECT * FROM players WHERE token=?',String(b.token));if(!p)fail('انتهت الجلسة',401);
   const r=one('SELECT * FROM rooms WHERE code=?',p.room),list=JSON.parse(r.cases),count=()=>one('SELECT COUNT(*) n FROM players WHERE room=?',r.code).n;
   if(b.type==='answer'){
@@ -89,21 +96,28 @@ const api={
    for(const s of streams)if(s.p.id===p.id){streams.delete(s);s.res.end()}
    run('DELETE FROM answers WHERE room=? AND player=?',r.code,p.id);run('DELETE FROM players WHERE id=?',p.id);
    if(p.host)run('UPDATE players SET host=1 WHERE id=(SELECT MIN(id) FROM players WHERE room=?)',r.code);
+   if(!['detective','mafia'].includes(r.game))extra.leave(r,p,list);
    if(r.game==='mafia'&&!['lobby','done'].includes(r.status)){const m=JSON.parse(r.cases);delete m.roles[p.id];const left=living(r,m),k=left.filter(x=>m.roles[x.id]==='مافيا').length;if(!k||k>=left.length-k){m.winner=k?'المافيا':'المواطنون';save(r,m,'done')}else{save(r,m,r.status);complete(one('SELECT * FROM rooms WHERE code=?',r.code))}}
-   if(r.game!=='mafia'&&r.status==='play'&&count()&&one('SELECT COUNT(*) n FROM answers WHERE room=? AND idx=?',r.code,r.idx).n>=count())reveal(r)}
+   if(r.game==='detective'&&r.status==='play'&&count()&&one('SELECT COUNT(*) n FROM answers WHERE room=? AND idx=?',r.code,r.idx).n>=count())reveal(r)}
   else if(r.game==='mafia')mafiaAct(r,p,b);
+  else if(r.game!=='detective'){
+   if(b.type==='start'||b.type==='again'){if(!p.host)fail('لصاحب الجلسة فقط',403);
+    if(b.type==='start'&&r.status==='lobby')extra.start(r);if(b.type==='again'&&r.status==='done')save(r,{},'lobby',0)}
+   else{extra.act(r,p,b,list);if(b.type==='draft')return{}}}
   else{if(!p.host)fail('لصاحب الجلسة فقط',403);
    if(b.type==='start'&&r.status==='lobby'){if(count()<2)fail('تحتاج لاعبين على الأقل');run("UPDATE rooms SET status='play' WHERE code=?",r.code)}
    if(b.type==='reveal')reveal(r);
    if(b.type==='next'&&r.status==='reveal'){const end=r.idx+1>=list.length;run('UPDATE rooms SET status=?,idx=? WHERE code=?',end?'done':'play',end?r.idx:r.idx+1,r.code)}}
   push(r.code);return{}},
+ check(b){return{ok:!!one('SELECT 1 FROM players WHERE token=?',String(b.token))}},
  admin(b,req){guard(req);const h=s=>crypto.createHash('sha256').update(String(s)).digest();
   if(!crypto.timingSafeEqual(h(b.password),h(ADMIN)))miss(req,'كلمة المرور خاطئة',401);
   if(b.op==='save'){const c=b.case||{};
    if(!c.title||!c.story||!['سهل','متوسط','صعب'].includes(c.level)||!Array.isArray(c.clues)||!(c.suspects?.length>1)||!c.suspects[c.answer]||!c.solution)fail('بيانات القضية ناقصة');
    b.id?run('UPDATE cases SET data=? WHERE id=?',JSON.stringify(c),b.id):run('INSERT INTO cases(data) VALUES(?)',JSON.stringify(c))}
   if(b.op==='delete')run('DELETE FROM cases WHERE id=?',b.id);
-  if(b.op==='newcode')run('INSERT INTO codes(code,uses,game) VALUES(?,0,?)',rand(10),b.game==='mafia'?'mafia':'detective');
+  if(b.op==='newcode')run('INSERT INTO codes(code,uses,game) VALUES(?,0,?)',rand(10),Object.hasOwn(GAMES,b.game)?b.game:'detective');
+  if(b.op==='unbind')run('UPDATE codes SET device=NULL WHERE code=?',b.code);
   if(b.op==='revoke')run('UPDATE codes SET active=0 WHERE code=?',b.code);
   return{cases:q('SELECT * FROM cases').map(x=>({id:x.id,...JSON.parse(x.data)})),codes:q('SELECT * FROM codes'),sessions:one('SELECT COUNT(*) n FROM rooms').n,players:one('SELECT COUNT(*) n FROM players').n}}};
 http.createServer((req,res)=>{
@@ -117,7 +131,7 @@ http.createServer((req,res)=>{
  if(req.method==='POST'&&u.pathname.startsWith('/api/')&&Object.hasOwn(api,fn)){let d='';
   req.on('data',x=>{d+=x;if(d.length>50000)req.destroy()});
   return req.on('end',()=>{let s=200,o;try{o=api[fn](JSON.parse(d),req)}catch(e){s=e.s||400;o={error:e.s?e.message:'طلب غير صالح'}}res.writeHead(s,{'content-type':'application/json'});res.end(JSON.stringify(o))})}
- const f={'/':'index.html','/admin':'admin.html','/style.css':'style.css'}[u.pathname];
+ const f={'/':'index.html','/admin':'admin.html','/style.css':'style.css','/play.js':'play.js'}[u.pathname];
  if(!f){res.writeHead(404);return res.end()}
- res.writeHead(200,{'content-type':(f.endsWith('css')?'text/css':'text/html')+';charset=utf-8'});res.end(fs.readFileSync(__dirname+'/'+f))
+ res.writeHead(200,{'content-type':({css:'text/css',js:'text/javascript'}[f.split('.').pop()]||'text/html')+';charset=utf-8'});res.end(fs.readFileSync(__dirname+'/'+f))
 }).listen(process.env.PORT||3000,()=>console.log('http://localhost:'+(process.env.PORT||3000)));
